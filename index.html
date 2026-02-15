@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Go Collab Draw</title>
+    <style>canvas { border: 2px solid #333; background: #fafafa; cursor: crosshair; }</style>
+</head>
+<body>
+    <h3>Draw here (Open in two tabs to see the magic)</h3>
+    <canvas id="canvas" width="600" height="400"></canvas>
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const socket = new WebSocket("ws://localhost:8080/ws");
+
+        let drawing = false;
+        let lastPos = { x: 0, y: 0 }; // Track the previous point
+
+        socket.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            
+            // Draw a line from the 'last' point to the 'new' point
+            ctx.beginPath();
+            ctx.moveTo(data.lastX, data.lastY);
+            ctx.lineTo(data.newX, data.newY);
+            ctx.stroke();
+        };
+
+        canvas.onmousedown = (e) => { 
+            drawing = true; 
+            lastPos = { x: e.offsetX, y: e.offsetY }; 
+        };
+        canvas.onmouseup = () => drawing = false;
+
+        canvas.onmousemove = (e) => {
+            if (!drawing) return;
+            
+            const newPos = { x: e.offsetX, y: e.offsetY };
+            
+            // Send both the start and end of this tiny segment
+            const payload = {
+                lastX: lastPos.x, lastY: lastPos.y,
+                newX: newPos.x,  newY: newPos.y
+            };
+            
+            socket.send(JSON.stringify(payload));
+            
+            // Immediately update local lastPos so the next move is connected
+            lastPos = newPos;
+        };
+    </script>
+</body>
+</html>
